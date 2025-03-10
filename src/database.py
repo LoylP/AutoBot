@@ -4,7 +4,7 @@ import random
 
 def init_database():
     engine = create_engine('sqlite:///ihub_database.db')
-    df = pd.read_csv('/home/phuc/Dev/AI_Agent/data/ThongTinDuLieuLeasedLine_20250218.csv')
+    df = pd.read_csv('/home/phuc/Dev/AutoBot/LL.csv')
     df.to_sql('dskh_table', con=engine, if_exists='replace', index=False)
 
 
@@ -97,7 +97,3 @@ def get_history():
     return pd.read_sql_table('history_table', engine)
 
 # init_database()
-# add_data_to_database("/home/phuc/Dev/AI_Agent/data/ThongTinDuLieuLeasedLine_20250218.csv")
-
-# df = get_dskh_data()
-# print(df)
