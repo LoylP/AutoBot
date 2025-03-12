@@ -1,9 +1,10 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
-from src.database import init_database, add_data_to_database, get_dskh_data, get_mail, save_mail_table
+from src.database import init_database, add_data_to_database, get_dskh_data, get_mail, save_mail_table, delete_mailID, get_history
 from src.search_engine import search_bm25, rerank_with_tfidf
 import pytz
+from typing import Optional
 from datetime import datetime
 import numpy as np
 
@@ -47,26 +48,40 @@ async def add_mail(request: MailRequest):
 
     return {"message": "Mail saved successfully!", "date": date}
 
-@app.post("/search")
-async def search(request: QueryRequest):
+@app.get("/search")
+async def search(
+    so_hop_dong: Optional[str] = Query(None),
+    ma_trien_khai: Optional[str] = Query(None),
+    loai_dv: Optional[str] = Query(None),
+    ten_khach_hang: Optional[str] = Query(None),
+    dia_chi_hd: Optional[str] = Query(None),
+):
     bm25_results = search_bm25(
-        so_hop_dong=request.so_hop_dong,
-        ma_trien_khai=request.ma_trien_khai,
-        loai_dv=request.loai_dv,
-        ten_khach_hang=request.ten_khach_hang,
-        dia_chi_hd=request.dia_chi_hd
+        so_hop_dong=so_hop_dong,
+        ma_trien_khai=ma_trien_khai,
+        loai_dv=loai_dv,
+        ten_khach_hang=ten_khach_hang,
+        dia_chi_hd=dia_chi_hd
     )
     
     final_results = rerank_with_tfidf(
         bm25_results, 
-        ten_khach_hang=request.ten_khach_hang, 
-        dia_chi_hd=request.dia_chi_hd
+        ten_khach_hang=ten_khach_hang, 
+        dia_chi_hd=dia_chi_hd
     )
     
     for result in final_results:
         for key, value in result.items():
             if isinstance(value, np.integer):
                 result[key] = int(value)
+
+    print("input: ", {
+        "so_hop_dong": so_hop_dong,
+        "ma_trien_khai": ma_trien_khai,
+        "loai_dv": loai_dv,
+        "ten_khach_hang": ten_khach_hang,
+        "dia_chi_hd": dia_chi_hd
+    })
 
     return {"results": final_results}
 
@@ -80,6 +95,21 @@ async def show_mail():
     mail_df = get_mail()
     return mail_df.to_dict(orient="records")
 
+@app.get("/get_history")
+async def show_history():
+    history_df = get_history()
+    return history_df.to_dict(orient="records")
+
+@app.delete("/delete_mail")
+async def delete_mail(mail_id: str):
+
+    vietnam_tz = pytz.timezone('Asia/Ho_Chi_Minh')
+    date = datetime.now(vietnam_tz).strftime('%Y-%m-%d %H:%M:%S')
+
+    delete_mailID(mail_id, date)
+
+    return {"message": "Mail deleted successfully!", "date": date}
+
 if __name__== "__main__":
     import uvicorn
-    uvicorn.run("app:app", host="0.0.0.0", port=8000)
+    uvicorn.run("app:app", host="0.0.0.0", port=8000, reload=True)

@@ -11,7 +11,7 @@ def init_database():
     mail_df = pd.DataFrame(columns=["id", "mail", "title", "body", "date", "status"]) 
     mail_df.to_sql('mail_table', con=engine, if_exists='replace', index=False)
 
-    history_df = pd.DataFrame(columns=["mail_id", "mail", "cmt", "timestamp"]) 
+    history_df = pd.DataFrame(columns=["mail_id", "mail", "cmt", "timestamp", "status"]) 
     history_df.to_sql('history_table', con=engine, if_exists='replace', index=False)
 
     return df
@@ -34,7 +34,7 @@ def get_mail():
     engine = create_engine('sqlite:///ihub_database.db')
     return pd.read_sql_table('mail_table', engine)
 
-def finish_mail(mail_id):
+def finish_mail(mail_id, date):
     engine = create_engine('sqlite:///ihub_database.db')
     mail_df = pd.read_sql_table('mail_table', engine)
     
@@ -44,11 +44,27 @@ def finish_mail(mail_id):
     
     # Cập nhật trạng thái
     mail_df.loc[mail_df["id"] == mail_id, "status"] = "finished"
-    
+
     # Ghi lại vào database
     mail_df.to_sql('mail_table', con=engine, if_exists='replace', index=False)
-    
+
     return {"message": f"Mail ID {mail_id} đã hoàn thành"}
+
+def delete_mailID(mail_id, date):
+    engine = create_engine('sqlite:///ihub_database.db')
+    mail_df = pd.read_sql_table('mail_table', engine)
+    
+    if mail_id not in mail_df["id"].values:
+        return {"error": "Mail ID không tồn tại"}
+
+    mail_info = mail_df[mail_df["id"] == mail_id].iloc[0]
+    save_history_table(mail_info["id"], mail_info["mail"], "", date, "deleted")
+
+    mail_df = mail_df[mail_df["id"] != mail_id]
+
+    mail_df.to_sql('mail_table', con=engine, if_exists='replace', index=False)
+
+    return {"message": f"Mail ID {mail_id} đã được xóa"}
 
 def generate_unique_id(engine):
     """Tạo ID theo định dạng 'CAxxxxx' và kiểm tra trùng lặp."""
@@ -78,7 +94,7 @@ def save_mail_table(mail, title, body, date):
     # Ghi vào database
     mail_df.to_sql('mail_table', con=engine, if_exists='append', index=False)
 
-def save_history_table(mail_id, mail, cmt, date):
+def save_history_table(mail_id, mail, cmt, date, status):
     engine = create_engine('sqlite:///ihub_database.db')
 
     # Tạo DataFrame mới
@@ -87,6 +103,7 @@ def save_history_table(mail_id, mail, cmt, date):
         "mail": mail,
         "cmt": cmt,
         "timestamp": date,  
+        "status": status,
     }])
 
     # Ghi vào database
