@@ -34,7 +34,7 @@ def get_mail():
     engine = create_engine('sqlite:///ihub_database.db')
     return pd.read_sql_table('mail_table', engine)
 
-def finish_mail(mail_id, date):
+def finish_mail(mail_id, cmt, date):
     engine = create_engine('sqlite:///ihub_database.db')
     mail_df = pd.read_sql_table('mail_table', engine)
     
@@ -47,6 +47,9 @@ def finish_mail(mail_id, date):
 
     # Ghi lại vào database
     mail_df.to_sql('mail_table', con=engine, if_exists='replace', index=False)
+
+    mail_info = mail_df[mail_df["id"] == mail_id].iloc[0]
+    save_history_table(mail_info["id"], mail_info["mail"], cmt, date, "finished")
 
     return {"message": f"Mail ID {mail_id} đã hoàn thành"}
 

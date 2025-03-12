@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
-from src.database import init_database, add_data_to_database, get_dskh_data, get_mail, save_mail_table, delete_mailID, get_history
+from src.database import init_database, add_data_to_database, get_dskh_data, get_mail, save_mail_table, delete_mailID, get_history, finish_mail
 from src.search_engine import search_bm25, rerank_with_tfidf
 import pytz
 from typing import Optional
@@ -45,6 +45,16 @@ async def add_mail(request: MailRequest):
 
     # Lưu vào database
     save_mail_table(request.mail, request.title, request.body, date)
+
+    return {"message": "Mail saved successfully!", "date": date}
+
+@app.post("/finished_mail_request")
+async def finished_mail_request(mail_id: str, cmt: str):
+    # Lấy thời gian hiện tại theo múi giờ Việt Nam
+    vietnam_tz = pytz.timezone('Asia/Ho_Chi_Minh')
+    date = datetime.now(vietnam_tz).strftime('%Y-%m-%d %H:%M:%S')
+
+    finish_mail(mail_id, cmt, date)
 
     return {"message": "Mail saved successfully!", "date": date}
 
