@@ -73,8 +73,8 @@ def rerank_with_tfidf(results, ten_khach_hang='', dia_chi_hd=''):
     
     return sorted(results, key=lambda x: x["score_tfidf"], reverse=True)
 
-if __name__ == "__main__":
-    bm25_results = search_bm25(so_hop_dong="SGIDA0165", dia_chi_hd="Phu minh Soc Son Hà Nội")
-    final_results = rerank_with_tfidf(bm25_results, dia_chi_hd="Phu minh Soc Son Hà Nội")
+# if __name__ == "__main__":
+#     bm25_results = search_bm25(so_hop_dong="SGIDA0165", dia_chi_hd="Phu minh Soc Son Hà Nội")
+#     final_results = rerank_with_tfidf(bm25_results, dia_chi_hd="Phu minh Soc Son Hà Nội")
     
-    print("Final ranked results:", final_results)
+#     print("Final ranked results:", final_results)

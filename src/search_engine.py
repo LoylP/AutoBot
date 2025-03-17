@@ -4,9 +4,13 @@ from sqlalchemy import create_engine
 from rank_bm25 import BM25Okapi
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+import re
 
 # Kết nối database
 engine = create_engine('sqlite:///ihub_database.db')
+
+def clean_text(text):
+    return re.sub(r"[^\w\s]", "", text).strip() if isinstance(text, str) else ""
 
 def load_data_from_db():
     df = pd.read_sql_table('dskh_table', con=engine).fillna('')
@@ -14,12 +18,18 @@ def load_data_from_db():
 
 df = load_data_from_db()
 
-def search_bm25(so_hop_dong='', ma_trien_khai='', loai_dv='', ten_khach_hang='', dia_chi_hd='', top_k=5):
+def search_bm25(so_hop_dong='', ma_trien_khai='', loai_dv='', ten_khach_hang='', dia_chi_hd='', top_k=10):
     filtered_df = df.copy()
     
     if loai_dv:
         filtered_df = filtered_df[filtered_df['Loại dịch vụ'].astype(str) == loai_dv]
     
+    so_hop_dong = clean_text(so_hop_dong)
+    ma_trien_khai = clean_text(ma_trien_khai)
+    ten_khach_hang = clean_text(ten_khach_hang)
+    dia_chi_hd = clean_text(dia_chi_hd)
+    print("input: ", so_hop_dong, ten_khach_hang, dia_chi_hd)
+
     exact_match = filtered_df[(filtered_df['Mã Triển Khai'].astype(str) == so_hop_dong) | 
                               (filtered_df['Số HĐ'].astype(str) == so_hop_dong)]
     
@@ -27,15 +37,13 @@ def search_bm25(so_hop_dong='', ma_trien_khai='', loai_dv='', ten_khach_hang='',
         exact_match = filtered_df[(filtered_df['Mã Triển Khai'].astype(str) == ma_trien_khai) | 
                                   (filtered_df['Số HĐ'].astype(str) == ma_trien_khai)]
     
-    if len(exact_match) == 1:
+    if not exact_match.empty:
         return exact_match.to_dict(orient='records')
     
-    if len(exact_match) > 1:
-        filtered_df = exact_match
-    
+    if not ten_khach_hang and not dia_chi_hd:
+        return exact_match.to_dict(orient='records')
+
     query_text = f"{ten_khach_hang} {dia_chi_hd}".strip()
-    if not query_text:
-        return filtered_df.to_dict(orient='records')
     
     bm25_corpus = [f"{khach} {dc}".split() for khach, dc in zip(filtered_df['Tên KHG'], filtered_df['Địa chỉ triển khai'])]
     bm25_model = BM25Okapi(bm25_corpus)
@@ -59,11 +67,12 @@ def search_bm25(so_hop_dong='', ma_trien_khai='', loai_dv='', ten_khach_hang='',
     return results
 
 def rerank_with_tfidf(results, ten_khach_hang='', dia_chi_hd=''):
-    query_text = f"{ten_khach_hang} {dia_chi_hd}".strip()
+    query_text = f"{clean_text(ten_khach_hang)} {clean_text(dia_chi_hd)}".strip()
+    
     if not query_text or not results:
         return results
     
-    documents = [query_text] + [f"{res['Tên KHG']} {res['Địa chỉ triển khai']}" for res in results]
+    documents = [query_text] + [f"{clean_text(res['Tên KHG'])} {clean_text(res['Địa chỉ triển khai'])}" for res in results]
     vectorizer = TfidfVectorizer()
     tfidf_matrix = vectorizer.fit_transform(documents)
     
