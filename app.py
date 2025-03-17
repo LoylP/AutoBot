@@ -56,7 +56,7 @@ async def finished_mail_request(mail_id: str, cmt: str):
 
     finish_mail(mail_id, cmt, date)
 
-    return {"message": "Mail saved successfully!", "date": date}
+    return {"message": "Request finished!", "date": date}
 
 @app.get("/search")
 async def search(
