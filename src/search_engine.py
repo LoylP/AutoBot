@@ -80,7 +80,8 @@ def rerank_with_tfidf(results, ten_khach_hang='', dia_chi_hd=''):
     for i, res in enumerate(results):
         res["score_tfidf"] = cosine_scores[i]
     
-    return sorted(results, key=lambda x: x["score_tfidf"], reverse=True)
+    sorted_results = sorted(results, key=lambda x: x["score_tfidf"], reverse=True)
+    return sorted_results[:5]
 
 # if __name__ == "__main__":
 #     bm25_results = search_bm25(so_hop_dong="SGIDA0165", dia_chi_hd="Phu minh Soc Son Hà Nội")

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
 from src.database import init_database, add_data_to_database, get_dskh_data, get_mail, save_mail_table, delete_mailID, get_history, finish_mail
@@ -7,6 +7,7 @@ import pytz
 from typing import Optional
 from datetime import datetime
 import numpy as np
+import pandas as pd
 
 app = FastAPI()
 
@@ -48,6 +49,31 @@ async def add_mail(request: MailRequest):
 
     return {"message": "Mail saved successfully!", "date": date}
 
+@app.post("/import_mails_from_csv")
+async def add_mail(file: UploadFile = File(...)):
+    try:
+        # Đọc file CSV
+        df = pd.read_csv(file.file)
+
+        vietnam_tz = pytz.timezone('Asia/Ho_Chi_Minh')
+        date = datetime.now(vietnam_tz).strftime('%Y-%m-%d %H:%M:%S')
+
+        # Kiểm tra định dạng cột
+        required_cols = {"Mail", "Title", "Body"}
+        if not required_cols.issubset(df.columns):
+            return {"error": "CSV file must contain columns: Mail, Title, Body"}
+
+        for _, row in df.iterrows():
+            save_mail_table(row["Mail"], row["Title"], row["Body"], date)
+
+        return {
+            "message": f"Imported {len(df)} mails successfully!",
+            "timestamp": date
+        }
+
+    except Exception as e:
+        return {"error": str(e)}
+
 @app.post("/finished_mail_request")
 async def finished_mail_request(mail_id: str, cmt: str):
     # Lấy thời gian hiện tại theo múi giờ Việt Nam
@@ -69,9 +95,7 @@ async def search(
     bm25_results = search_bm25(
         so_hop_dong=so_hop_dong,
         ma_trien_khai=ma_trien_khai,
-        loai_dv=loai_dv,
-        ten_khach_hang=ten_khach_hang,
-        dia_chi_hd=dia_chi_hd
+        loai_dv=loai_dv
     )
     
     final_results = rerank_with_tfidf(
@@ -84,14 +108,6 @@ async def search(
         for key, value in result.items():
             if isinstance(value, np.integer):
                 result[key] = int(value)
-
-    print("input: ", {
-        "so_hop_dong": so_hop_dong,
-        "ma_trien_khai": ma_trien_khai,
-        "loai_dv": loai_dv,
-        "ten_khach_hang": ten_khach_hang,
-        "dia_chi_hd": dia_chi_hd
-    })
 
     return {"results": final_results}
 

@@ -17,3 +17,4 @@ fastapi
 scikit-learn
 pydantic
 pytz
+python-multipart
