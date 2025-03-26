@@ -16,7 +16,7 @@ COPY . /app/
 RUN npm run build
 
 # Expose the port Next.js is running on
-EXPOSE 8080
+EXPOSE 3000
 
 # Run Next.js in production mode
 CMD ["npm", "start"]

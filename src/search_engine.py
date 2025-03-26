@@ -18,68 +18,83 @@ def load_data_from_db():
 
 df = load_data_from_db()
 
-def search_bm25(so_hop_dong='', ma_trien_khai='', loai_dv='', ten_khach_hang='', dia_chi_hd='', top_k=10):
+def search_bm25(so_hop_dong='', ma_trien_khai='', loai_dv='', top_k=10):
     filtered_df = df.copy()
     
     if loai_dv:
         filtered_df = filtered_df[filtered_df['Loại dịch vụ'].astype(str) == loai_dv]
-    
+
     so_hop_dong = clean_text(so_hop_dong)
     ma_trien_khai = clean_text(ma_trien_khai)
-    ten_khach_hang = clean_text(ten_khach_hang)
-    dia_chi_hd = clean_text(dia_chi_hd)
-    print("input: ", so_hop_dong, ten_khach_hang, dia_chi_hd)
 
-    exact_match = filtered_df[(filtered_df['Mã Triển Khai'].astype(str) == so_hop_dong) | 
-                              (filtered_df['Số HĐ'].astype(str) == so_hop_dong)]
-    
-    if exact_match.empty and ma_trien_khai:
-        exact_match = filtered_df[(filtered_df['Mã Triển Khai'].astype(str) == ma_trien_khai) | 
-                                  (filtered_df['Số HĐ'].astype(str) == ma_trien_khai)]
-    
-    if not exact_match.empty:
-        return exact_match.to_dict(orient='records')
-    
-    if not ten_khach_hang and not dia_chi_hd:
-        return exact_match.to_dict(orient='records')
+    results = []
 
-    query_text = f"{ten_khach_hang} {dia_chi_hd}".strip()
-    
-    bm25_corpus = [f"{khach} {dc}".split() for khach, dc in zip(filtered_df['Tên KHG'], filtered_df['Địa chỉ triển khai'])]
-    bm25_model = BM25Okapi(bm25_corpus)
-    
-    scores = bm25_model.get_scores(query_text.split())
-    top_indices = np.argsort(scores)[::-1][:top_k]
-    
-    results = [
-        {
-            "STT": filtered_df.iloc[i]['STT'],
-            "Số HĐ": filtered_df.iloc[i]['Số HĐ'],
-            "Mã Triển Khai": filtered_df.iloc[i]['Mã Triển Khai'],
-            "Loại dịch vụ": filtered_df.iloc[i]['Loại dịch vụ'],
-            "Tên KHG": filtered_df.iloc[i]['Tên KHG'],
-            "Địa chỉ triển khai": filtered_df.iloc[i]['Địa chỉ triển khai'],
-            "score_bm25": scores[i],
-        }
-        for i in top_indices
-    ]
-    
-    return results
+    if so_hop_dong and ma_trien_khai:
+        match_shd = filtered_df[filtered_df['Số HĐ'].astype(str) == so_hop_dong]
+        match_mtk = filtered_df[filtered_df['Mã Triển Khai'].astype(str) == ma_trien_khai]
+        match_shd_cross = filtered_df[filtered_df['Số HĐ'].astype(str) == ma_trien_khai]
+        match_mtk_cross = filtered_df[filtered_df['Mã Triển Khai'].astype(str) == so_hop_dong]
+
+        candidates = [
+            match_shd,
+            match_mtk,
+            match_shd_cross,
+            match_mtk_cross
+        ]
+
+        # Lọc các DataFrame không rỗng
+        non_empty_candidates = [df_ for df_ in candidates if not df_.empty]
+
+        if non_empty_candidates:
+            # Chọn DataFrame có số dòng ít nhất
+            results = min(non_empty_candidates, key=len)
+        else:
+            results = pd.DataFrame()
+
+    elif so_hop_dong:
+        match_in_sohd = filtered_df[filtered_df['Số HĐ'].astype(str) == so_hop_dong]
+        match_in_mtk = filtered_df[filtered_df['Mã Triển Khai'].astype(str) == so_hop_dong]
+
+        if not match_in_sohd.empty and not match_in_mtk.empty:
+            results = match_in_sohd if len(match_in_sohd) <= len(match_in_mtk) else match_in_mtk
+        elif not match_in_sohd.empty:
+            results = match_in_sohd
+        elif not match_in_mtk.empty:
+            results = match_in_mtk
+        else:
+            results = pd.DataFrame()
+
+    elif ma_trien_khai:
+        match_mtk = filtered_df[filtered_df['Mã Triển Khai'].astype(str) == ma_trien_khai]
+        results = match_mtk if not match_mtk.empty else pd.DataFrame()
+    else:
+        results = pd.DataFrame()
+
+    return results.to_dict(orient='records')
 
 def rerank_with_tfidf(results, ten_khach_hang='', dia_chi_hd=''):
     query_text = f"{clean_text(ten_khach_hang)} {clean_text(dia_chi_hd)}".strip()
     
-    if not query_text or not results:
+    if not query_text:
         return results
-    
-    documents = [query_text] + [f"{clean_text(res['Tên KHG'])} {clean_text(res['Địa chỉ triển khai'])}" for res in results]
+
+    # Nếu results rỗng → rerank toàn bộ df
+    if not results:
+        results = df.copy().to_dict(orient='records')
+
+    documents = [query_text] + [
+        f"{clean_text(res['Tên KHG'])} {clean_text(res['Địa chỉ triển khai'])}"
+        for res in results
+    ]
+
     vectorizer = TfidfVectorizer()
     tfidf_matrix = vectorizer.fit_transform(documents)
-    
+
     cosine_scores = cosine_similarity(tfidf_matrix[0:1], tfidf_matrix[1:]).flatten()
+
     for i, res in enumerate(results):
         res["score_tfidf"] = cosine_scores[i]
-    
+
     sorted_results = sorted(results, key=lambda x: x["score_tfidf"], reverse=True)
     return sorted_results[:5]
 

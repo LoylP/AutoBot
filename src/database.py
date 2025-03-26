@@ -4,7 +4,7 @@ import random
 
 def init_database():
     engine = create_engine('sqlite:///ihub_database.db')
-    df = pd.read_csv('/home/phuc/Dev/AutoBot/LL.csv')
+    df = pd.read_csv('/home/phuc/Dev/AutoBot/data/LL.csv')
     df.to_sql('dskh_table', con=engine, if_exists='replace', index=False)
 
 

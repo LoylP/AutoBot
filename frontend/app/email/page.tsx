@@ -7,7 +7,6 @@ export default function EmailRequests() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Fetch data từ API khi component mount
   useEffect(() => {
     const fetchRequests = async () => {
       try {
@@ -23,7 +22,7 @@ export default function EmailRequests() {
         }
 
         const data = await response.json();
-        setRequests(data); // Giả định API trả về mảng trực tiếp như trong ví dụ
+        setRequests(data);
         setLoading(false);
       } catch (err) {
         console.error("Error fetching requests:", err);
@@ -97,7 +96,7 @@ export default function EmailRequests() {
             Danh sách yêu cầu qua email
           </h2>
 
-          <div className="bg-white shadow-lg rounded-xl overflow-hidden">
+          <div className="bg-white shadow-lg rounded-xl overflow-x-auto">
             {loading ? (
               <div className="p-6 text-center text-gray-500">
                 Đang tải dữ liệu...
@@ -105,28 +104,28 @@ export default function EmailRequests() {
             ) : error ? (
               <div className="p-6 text-center text-red-500">{error}</div>
             ) : (
-              <table className="min-w-full divide-y divide-gray-200">
+              <table className="min-w-full divide-y divide-gray-200 table-fixed">
                 <thead className="bg-gray-100">
                   <tr>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide">
+                    <th className="px-4 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide w-12">
                       STT
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide">
+                    <th className="px-4 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide w-24">
                       Mã yêu cầu
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide">
+                    <th className="px-4 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide w-56">
                       Email
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide">
+                    <th className="px-4 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide w-64">
                       Tiêu đề
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide">
+                    <th className="px-4 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide w-96">
                       Nội dung
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide">
+                    <th className="px-4 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide w-48">
                       Ngày gửi
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide">
+                    <th className="px-4 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wide w-32">
                       Trạng thái
                     </th>
                   </tr>
@@ -135,25 +134,34 @@ export default function EmailRequests() {
                   {requests.length > 0 ? (
                     requests.map((request, index) => (
                       <tr key={request.id}>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        <td className="px-4 py-3 text-sm text-gray-900">
                           {index + 1}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        <td className="px-4 py-3 text-sm text-gray-900">
                           {request.id}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        <td
+                          className="px-4 py-3 text-sm text-gray-900 truncate max-w-[220px]"
+                          title={request.mail}
+                        >
                           {request.mail}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        <td
+                          className="px-4 py-3 text-sm text-gray-900 truncate max-w-[250px]"
+                          title={request.title}
+                        >
                           {request.title}
                         </td>
-                        <td className="px-6 py-4 text-sm text-gray-900">
+                        <td
+                          className="px-4 py-3 text-sm text-gray-900 truncate max-w-[350px]"
+                          title={request.body}
+                        >
                           {request.body}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        <td className="px-4 py-3 text-sm text-gray-900">
                           {new Date(request.date).toLocaleString("vi-VN")}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        <td className="px-4 py-3 text-sm text-gray-900">
                           <span
                             className={`px-2 py-1 rounded-full text-xs font-medium ${
                               request.status === "New"
