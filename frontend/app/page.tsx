@@ -123,7 +123,7 @@ export default function Home() {
                 </li>
                 <li>
                   <a
-                    href="#"
+                    href="/reports"
                     className="text-slate-600 hover:bg-slate-300 hover:text-blue-500 block p-2 rounded-lg transition duration-200"
                   >
                     Báo cáo/Thống kê

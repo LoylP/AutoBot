@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
 from src.database import init_database, add_data_to_database, get_dskh_data, get_mail, save_mail_table, delete_mailID, get_history, finish_mail
 from src.search_engine import search_bm25, rerank_with_tfidf
+from src.report_evaluate import classify_history_and_report
 import pytz
 from typing import Optional
 from datetime import datetime
@@ -119,12 +120,28 @@ async def show_dskh():
 @app.get("/get_mail")
 async def show_mail():
     mail_df = get_mail()
+    mail_df = mail_df.sort_values(by="date", ascending=False)
     return mail_df.to_dict(orient="records")
 
 @app.get("/get_history")
 async def show_history():
     history_df = get_history()
+    history_df = history_df.sort_values(by="timestamp", ascending=False)
     return history_df.to_dict(orient="records")
+
+@app.get("/get_reports")
+async def show_reports():
+    history_df = get_history()
+    df_result, df_eval = classify_history_and_report(history_df)
+    
+    # Bắt buộc: Xử lý NaN/inf để tránh lỗi JSON
+    df_eval = df_eval.replace({np.nan: None, np.inf: None, -np.inf: None})
+    df_result = df_result.replace({np.nan: None, np.inf: None, -np.inf: None})
+    
+    return {
+        "classified_data": df_result.to_dict(orient="records"),
+        "evaluation_report": df_eval.to_dict(orient="records")
+    }
 
 @app.delete("/delete_mail")
 async def delete_mail(mail_id: str):
@@ -138,4 +155,4 @@ async def delete_mail(mail_id: str):
 
 if __name__== "__main__":
     import uvicorn
-    uvicorn.run("app:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("app:app", host="0.0.0.0", port=8000)
