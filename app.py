@@ -20,8 +20,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-print("Initializing database...")
-init_database()
+# print("Initializing database...")
+# init_database()
 
 class MailRequest(BaseModel):
     mail: EmailStr

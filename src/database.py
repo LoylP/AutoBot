@@ -69,6 +69,20 @@ def delete_mailID(mail_id, date):
 
     return {"message": f"Mail ID {mail_id} đã được xóa"}
 
+def delete_historyID(history_id):
+    engine = create_engine('sqlite:///ihub_database.db')
+    
+    history_df = pd.read_sql_table('history_table', engine)
+
+    if history_id not in history_df["mail_id"].values:
+        return {"error": "History ID không tồn tại"}
+
+    # Xóa lịch sử khỏi bảng history_table
+    history_df = history_df[history_df["mail_id"] != history_id]
+    history_df.to_sql('history_table', con=engine, if_exists='replace', index=False)
+
+    return {"message": f"History ID {history_id} đã được xóa"}
+
 def generate_unique_id(engine):
     """Tạo ID theo định dạng 'CAxxxxx' và kiểm tra trùng lặp."""
     existing_ids = set(pd.read_sql_table('mail_table', con=engine)['id'])
