@@ -17,7 +17,9 @@ AutoBot aims to modernize and streamline enterprise email handling by combining 
 ![](/static/image/flow.png)
 ## Features
 **Intelligent Data Extraction**: Automatically extracts and processes important information from emails, handling typos and abbreviations effortlessly.
+
 **Smart Searching**: Enhanced search functionality allowing approximate matches and context-aware differentiation of parent-child contracts.
+
 **Rapid Automation**: Workflow automation ensures processing from input to results in under 10 seconds.
 ![](/static/image/show.png)
 ## Technologies Used
