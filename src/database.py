@@ -4,8 +4,8 @@ import random
 
 def init_database():
     engine = create_engine('sqlite:///ihub_database.db')
-    df = pd.read_csv('/home/phuc/Dev/AutoBot/data/LL.csv')
-    df.to_sql('dskh_table', con=engine, if_exists='replace', index=False)
+    # df = pd.read_csv('/home/phuc/Dev/AutoBot/data/LL.csv')
+    # df.to_sql('dskh_table', con=engine, if_exists='replace', index=False)
 
 
     mail_df = pd.DataFrame(columns=["id", "mail", "title", "body", "date", "status"]) 
@@ -14,7 +14,7 @@ def init_database():
     history_df = pd.DataFrame(columns=["mail_id", "mail", "cmt", "timestamp", "status"]) 
     history_df.to_sql('history_table', con=engine, if_exists='replace', index=False)
 
-    return df
+    # return df
 
 def get_dskh_data():
     engine = create_engine('sqlite:///ihub_database.db')
@@ -34,18 +34,31 @@ def get_mail():
     engine = create_engine('sqlite:///ihub_database.db')
     return pd.read_sql_table('mail_table', engine)
 
+def transfer_mail(mail_id, cmt, date):
+    engine = create_engine('sqlite:///ihub_database.db')
+    mail_df = pd.read_sql_table('mail_table', engine)
+    
+    if mail_id not in mail_df["id"].values:
+        return {"error": "Mail ID không tồn tại"}
+    
+    mail_df.loc[mail_df["id"] == mail_id, "status"] = "Phân công"
+
+    mail_df.to_sql('mail_table', con=engine, if_exists='replace', index=False)
+
+    mail_info = mail_df[mail_df["id"] == mail_id].iloc[0]
+    save_history_table(mail_info["id"], mail_info["mail"], cmt, date, "finished")
+
+    return {"message": f"Mail ID {mail_id} đã phân công"}
+
 def finish_mail(mail_id, cmt, date):
     engine = create_engine('sqlite:///ihub_database.db')
     mail_df = pd.read_sql_table('mail_table', engine)
     
-    # Kiểm tra xem mail_id có tồn tại không
     if mail_id not in mail_df["id"].values:
         return {"error": "Mail ID không tồn tại"}
     
-    # Cập nhật trạng thái
-    mail_df.loc[mail_df["id"] == mail_id, "status"] = "finished"
+    mail_df.loc[mail_df["id"] == mail_id, "status"] = "Hoàn thành"
 
-    # Ghi lại vào database
     mail_df.to_sql('mail_table', con=engine, if_exists='replace', index=False)
 
     mail_info = mail_df[mail_df["id"] == mail_id].iloc[0]
@@ -105,7 +118,7 @@ def save_mail_table(mail, title, body, date):
         "title": title,
         "body": body,  
         "date": date,
-        "status": "New"
+        "status": "Mới"
     }])
 
     # Ghi vào database
