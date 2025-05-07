@@ -83,8 +83,21 @@ async def import_mail(file: UploadFile = File(...)):
     except Exception as e:
         return {"error": str(e)}
 
-@app.post("/change_status_request")
-async def change_status_request(mail_id: str, cmt: str, status: str):
+# @app.post("/change_status_request")
+# async def change_status_request(mail_id: str, cmt: str, status: str):
+#     vietnam_tz = pytz.timezone('Asia/Ho_Chi_Minh')
+#     date = datetime.now(vietnam_tz).strftime('%Y-%m-%d %H:%M:%S')
+
+#     change_status(mail_id, cmt, date, status)
+
+#     return {"message": "Change Status Request!", "date": date}
+
+@app.get("/change_status_request")
+async def change_status_request(
+    mail_id: str = Query(...),
+    cmt: str = Query(""),
+    status: str = Query(...)
+):
     vietnam_tz = pytz.timezone('Asia/Ho_Chi_Minh')
     date = datetime.now(vietnam_tz).strftime('%Y-%m-%d %H:%M:%S')
 
