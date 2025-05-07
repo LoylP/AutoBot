@@ -1,8 +1,9 @@
 from fastapi import FastAPI, Query, UploadFile, File, APIRouter
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
-from src.database import init_database, get_dskh_data, get_mail, save_mail_table, delete_mailID, get_history, finish_mail, transfer_mail
+from src.database import init_database, get_mail, save_mail_table, delete_mailID, get_history, change_status
 from src.report_evaluate import classify_history_and_report
+from src.classify import classify_service
 import pytz
 from typing import Optional
 from datetime import datetime
@@ -25,16 +26,14 @@ app.add_middleware(
 # init_database()
 
 class MailRequest(BaseModel):
-    mail: EmailStr
+    caseID: str
     title: str
     body: str
 
-class QueryRequest(BaseModel):
-    so_hop_dong: str = ""
-    ma_trien_khai: str = ""
-    loai_dv: str = ""
-    ten_khach_hang: str = ""
-    dia_chi_hd: str = ""
+class ClassifyRequest(BaseModel):
+    matched_keyword: Optional[str]
+    classify_service: str
+    source: Optional[str]
 
 @app.get("/")
 async def read_root():
@@ -47,7 +46,7 @@ async def add_mail(request: MailRequest):
     date = datetime.now(vietnam_tz).strftime('%Y-%m-%d %H:%M:%S')
 
     # Lưu vào database
-    save_mail_table(request.mail, request.title, request.body, date)
+    save_mail_table(request.caseID, request.title, request.body, date)
 
     return {"message": "Mail saved successfully!", "date": date}
 
@@ -68,13 +67,13 @@ async def import_mail(file: UploadFile = File(...)):
         date = datetime.now(vietnam_tz).strftime('%Y-%m-%d %H:%M:%S')
 
         # Kiểm tra cột bắt buộc
-        required_cols = {"Mail", "Title", "Body"}
+        required_cols = {"CaseID", "Title", "Body"}
         if not required_cols.issubset(df.columns):
             return {"error": "File must contain columns: Mail, Title, Body"}
 
         # Lưu từng dòng
         for _, row in df.iterrows():
-            save_mail_table(row["Mail"], row["Title"], row["Body"], date)
+            save_mail_table(row["CaseID"], row["Title"], row["Body"], date)
 
         return {
             "message": f"Imported {len(df)} mails successfully!",
@@ -84,57 +83,25 @@ async def import_mail(file: UploadFile = File(...)):
     except Exception as e:
         return {"error": str(e)}
 
-@app.post("/finished_mail_request")
-async def finished_mail_request(mail_id: str, cmt: str):
-    # Lấy thời gian hiện tại theo múi giờ Việt Nam
+@app.post("/change_status_request")
+async def change_status_request(mail_id: str, cmt: str, status: str):
     vietnam_tz = pytz.timezone('Asia/Ho_Chi_Minh')
     date = datetime.now(vietnam_tz).strftime('%Y-%m-%d %H:%M:%S')
 
-    finish_mail(mail_id, cmt, date)
+    change_status(mail_id, cmt, date, status)
 
-    return {"message": "Request finished!", "date": date}
+    return {"message": "Change Status Request!", "date": date}
 
-@app.post("/transfer_mail_request")
-async def transfer_mail_request(mail_id: str, cmt: str):
-    # Lấy thời gian hiện tại theo múi giờ Việt Nam
-    vietnam_tz = pytz.timezone('Asia/Ho_Chi_Minh')
-    date = datetime.now(vietnam_tz).strftime('%Y-%m-%d %H:%M:%S')
+@app.get("/classify")
+async def classify(
+    input_title: Optional[str] = Query("", description="Tiêu đề mail"),
+    input_content: Optional[str] = Query("", description="Nội dung mail"),
+    caseID: Optional[str] = Query("", description="CaseID"),
+):
 
-    transfer_mail(mail_id, cmt, date)
+    result = classify_service(input_title, input_content, caseID)
+    return result
 
-    return {"message": "Transfer Request!", "date": date}
-
-# @app.get("/search")
-# async def search(
-#     so_hop_dong: Optional[str] = Query(None),
-#     ma_trien_khai: Optional[str] = Query(None),
-#     loai_dv: Optional[str] = Query(None),
-#     ten_khach_hang: Optional[str] = Query(None),
-#     dia_chi_hd: Optional[str] = Query(None),
-# ):
-#     bm25_results = search_bm25(
-#         so_hop_dong=so_hop_dong,
-#         ma_trien_khai=ma_trien_khai,
-#         loai_dv=loai_dv
-#     )
-    
-#     final_results = rerank_with_tfidf(
-#         bm25_results, 
-#         ten_khach_hang=ten_khach_hang, 
-#         dia_chi_hd=dia_chi_hd
-#     )
-    
-#     for result in final_results:
-#         for key, value in result.items():
-#             if isinstance(value, np.integer):
-#                 result[key] = int(value)
-
-#     return {"results": final_results}
-
-@app.get("/get_danhsach")
-async def show_dskh():
-    dskh_df = get_dskh_data()
-    return dskh_df.to_dict(orient="records")
 
 @app.get("/get_mail")
 async def show_mail():
