@@ -8,7 +8,7 @@ def init_database():
     mail_df = pd.DataFrame(columns=["id", "caseID", "title", "body", "date", "status"]) 
     mail_df.to_sql('mail_table', con=engine, if_exists='replace', index=False)
 
-    history_df = pd.DataFrame(columns=["mail_id", "caseID", "cmt", "timestamp", "status"]) 
+    history_df = pd.DataFrame(columns=["mail_id", "caseID", "title", "body", "cmt", "timestamp", "status"]) 
     history_df.to_sql('history_table', con=engine, if_exists='replace', index=False)
 
     # return df
@@ -45,6 +45,8 @@ def change_status(mail_id, cmt, date, status):
     save_history_table(
         mail_id=mail_info["id"],
         caseID=mail_info["caseID"],
+        title=mail_info["title"],
+        body=mail_info["body"],
         cmt=cmt,
         date=date,
         status=status
@@ -60,7 +62,7 @@ def delete_mailID(mail_id, date):
         return {"error": "Mail ID không tồn tại"}
 
     mail_info = mail_df[mail_df["id"] == mail_id].iloc[0]
-    save_history_table(mail_info["id"], mail_info["caseID"], "", date, "deleted")
+    save_history_table(mail_info["id"], mail_info["caseID"], mail_info["title"], mail_info["body"], "", date, "deleted")
     mail_df = mail_df[mail_df["id"] != mail_id]
     mail_df.to_sql('mail_table', con=engine, if_exists='replace', index=False)
 
@@ -107,13 +109,15 @@ def save_mail_table(caseID, title, body, date):
     # Ghi vào database
     mail_df.to_sql('mail_table', con=engine, if_exists='append', index=False)
 
-def save_history_table(mail_id, caseID, cmt, date, status):
+def save_history_table(mail_id, caseID, title, body, cmt, date, status):
     engine = create_engine('sqlite:///ihub_database.db')
 
     # Tạo DataFrame mới
     history_df = pd.DataFrame([{
         "mail_id": mail_id,
         "caseID": caseID,
+        "title": title,
+        "body": body,
         "cmt": cmt,
         "timestamp": date,  
         "status": status,
