@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Query, UploadFile, File, APIRouter
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, EmailStr
 from src.database import init_database, get_mail, save_mail_table, delete_mailID, get_history, change_status
 from src.report_evaluate import classify_history_and_report
@@ -9,7 +10,9 @@ from typing import Optional
 from datetime import datetime
 import numpy as np
 import pandas as pd
-import pytz
+import unidecode
+import difflib
+import os
 
 # init_database()
 
@@ -22,8 +25,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# print("Initializing database...")
-# init_database()
+print("Initializing database...")
+init_database()
 
 class MailRequest(BaseModel):
     caseID: str
@@ -111,7 +114,6 @@ async def classify(
     input_content: Optional[str] = Query("", description="Nội dung mail"),
     caseID: Optional[str] = Query("", description="CaseID"),
 ):
-
     result = classify_service(input_title, input_content, caseID)
     return result
 
@@ -123,9 +125,16 @@ async def show_mail():
     return mail_df.to_dict(orient="records")
 
 @app.get("/get_history")
-async def show_history():
+async def show_history(export: bool = False):
     history_df = get_history()
     history_df = history_df.sort_values(by="timestamp", ascending=False)
+
+    if export:
+        file_path = "history_export.xlsx"
+        history_df.to_excel(file_path, index=False)
+
+        return FileResponse(path=file_path, filename="history_export.xlsx", media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
     return history_df.to_dict(orient="records")
 
 @app.get("/get_reports")
@@ -142,6 +151,67 @@ async def show_reports():
         "evaluation_report": df_eval.to_dict(orient="records")
     }
 
+@app.get("/search_customer")
+async def search_customer(
+    so_hop_dong: Optional[str] = Query(None, description="Số hợp đồng"),
+    ma_trien_khai: Optional[str] = Query(None, description="Mã triển khai"),
+    nhom_dv: Optional[str] = Query(None, description="Nhóm dịch vụ"),
+    loai_dv: Optional[str] = Query(None, description="Loại dịch vụ"),
+    address: Optional[str] = Query(None, description="Địa chỉ triển khai (gần đúng)"),
+    ten_khach_hang: Optional[str] = Query(None, description="Tên khách hàng (gần đúng)")
+):
+    try:
+        df = pd.read_excel("Keyword.xlsx", sheet_name="DSKH", engine="openpyxl")
+        df = df.fillna("").applymap(lambda x: x.strip() if isinstance(x, str) else x)
+
+        def normalize(text):
+            return unidecode.unidecode(text).lower().replace(" ", "") if isinstance(text, str) else ""
+
+        if so_hop_dong:
+            query_upper = so_hop_dong.strip().upper()
+            results = df[df["Số hợp đồng"].str.upper() == query_upper]
+        elif ma_trien_khai:
+            query_upper = ma_trien_khai.strip().upper()
+            results = df[df["Mã triển khai"].str.upper() == query_upper]
+        else:
+            results = df
+
+            if nhom_dv:
+                results = results[results["Nhóm dịch vụ "].str.lower().str.contains(nhom_dv.lower())]
+
+            if loai_dv:
+                results = results[results["Loại dịch vụ"].str.lower().str.contains(loai_dv.lower())]
+
+            if address:
+                input_norm = normalize(address)
+                results["match_score"] = results["Địa chỉ triển khai"].apply(
+                    lambda x: difflib.SequenceMatcher(None, input_norm, normalize(x)).ratio()
+                )
+                results = results[results["match_score"] > 0.7]  
+                results = results.sort_values(by="match_score", ascending=False)
+                results = results.drop(columns=["match_score"])
+
+            if ten_khach_hang:
+                input_norm = normalize(ten_khach_hang)
+                results["match_score"] = results["Tên khách hàng"].apply(
+                    lambda x: difflib.SequenceMatcher(None, input_norm, normalize(x)).ratio()
+                )
+                results = results[results["match_score"] > 0.7]  
+                results = results.sort_values(by="match_score", ascending=False)
+                results = results.drop(columns=["match_score"])
+
+        return {
+            "total": len(results),
+            "results": results.to_dict(orient="records")
+        }
+
+    except Exception as e:
+        return {
+            "total": 0,
+            "results": [],
+            "error": str(e)
+        }
+    
 @app.delete("/delete_mail")
 async def delete_mail(mail_id: str):
 
